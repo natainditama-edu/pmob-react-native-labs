@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { IS_FIREBASE_CONFIGURED, MISSING_FIREBASE_ENV_KEYS } from "@/config/firebase";
 import type { FirebaseEnvKey } from "@/config/firebase-env";
 import { authService } from "@/services/auth-service";
+import { signOutGoogleSession } from "@/services/google-oauth";
 
 export interface AuthContextValue {
   user: User | null;
@@ -39,6 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   const signOut = useCallback(async () => {
+    await signOutGoogleSession();
     await authService.signOutUser();
   }, []);
 

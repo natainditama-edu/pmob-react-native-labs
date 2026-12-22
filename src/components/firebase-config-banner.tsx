@@ -17,20 +17,25 @@ export function FirebaseConfigBanner({ missingKeys }: FirebaseConfigBannerProps)
       padding="$3.5"
       borderRadius="$3"
       borderWidth={1}
-      borderColor="$color8"
+      borderColor="$color9"
       backgroundColor="$color2"
-      gap="$1.5"
+      gap="$2"
       accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
     >
       <Text fontSize="$3" fontWeight="bold" color="$color">
-        Konfigurasi Firebase Belum Lengkap
+        Variabel Lingkungan Firebase Belum Terisi
       </Text>
       <Text fontSize="$2" color="$color11">
-        Salin berkas .env.example menjadi .env.local, lalu lengkapi variabel berikut dari Firebase Console:
+        Salin berkas .env.example menjadi .env, lalu isi variabel berikut dari Firebase Console agar autentikasi aktif:
       </Text>
-      <Text fontSize="$2" fontWeight="600" color="$color">
-        {missingKeys.join(", ")}
-      </Text>
+      <View borderTopWidth={1} borderColor="$color5" paddingTop="$2" gap="$1">
+        {missingKeys.map((envKey) => (
+          <Text key={envKey} fontSize="$2" fontWeight="600" color="$color" selectable>
+            {envKey}
+          </Text>
+        ))}
+      </View>
     </View>
   );
 }

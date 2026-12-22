@@ -1,7 +1,7 @@
 import { Text, useTheme, View } from "@tamagui/core";
 import { Link, type Href } from "expo-router";
 import React, { useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
@@ -24,6 +24,7 @@ export default function RegisterScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [activeAction, setActiveAction] = useState<ActiveAction>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const isBusy = activeAction !== "idle";
 
@@ -32,14 +33,15 @@ export default function RegisterScreen() {
       return;
     }
     setErrorMessage(null);
+    setStatusMessage(null);
     setActiveAction("register");
     try {
       await authService.registerWithEmail(email, password, confirmPassword);
+      const verificationNotice =
+        "Akun berhasil dibuat. Periksa kotak masuk email Anda untuk membuka tautan verifikasi.";
+      setStatusMessage(verificationNotice);
       if (Platform.OS !== "web") {
-        Alert.alert(
-          "Registrasi Berhasil",
-          "Akun berhasil dibuat. Silakan periksa kotak masuk email Anda untuk tautan verifikasi."
-        );
+        Alert.alert("Registrasi Berhasil", verificationNotice);
       }
     } catch (error) {
       setErrorMessage(mapFirebaseAuthError(error));
@@ -53,6 +55,7 @@ export default function RegisterScreen() {
       return;
     }
     setErrorMessage(null);
+    setStatusMessage(null);
     setActiveAction("google");
     try {
       await authenticateWithGoogle();
@@ -72,22 +75,19 @@ export default function RegisterScreen() {
             contentContainerStyle={{
               flexGrow: 1,
               justifyContent: "center",
-              paddingHorizontal: 24,
-              paddingVertical: 36,
+              paddingHorizontal: 20,
+              paddingVertical: 32,
             }}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <View width="100%" maxWidth={440} alignSelf="center" gap="$4">
+            <View width="100%" maxWidth={440} alignSelf="center" gap="$5">
               <View gap="$1.5">
-                <Text fontSize="$2" fontWeight="600" color="$color10">
-                  Modul V • Firebase Authentication
-                </Text>
-                <Text fontSize="$8" fontWeight="bold" color="$color">
+                <Text fontSize="$8" fontWeight="bold" color="$color" accessibilityRole="header">
                   Daftar Akun Baru
                 </Text>
                 <Text fontSize="$3" color="$color11">
-                  Daftarkan akun menggunakan Email/Password atau hubungkan langsung melalui Google.
+                  Daftarkan email aktif untuk menerima tautan verifikasi otomatis, atau masuk melalui Google.
                 </Text>
               </View>
 
@@ -98,21 +98,37 @@ export default function RegisterScreen() {
                 padding="$4"
                 borderWidth={1}
                 borderRadius="$3"
-                borderColor="$color5"
+                borderColor="$color9"
                 backgroundColor="$color1"
               >
                 {errorMessage && (
                   <View
                     padding="$3"
-                    borderRadius="$3"
+                    borderRadius="$2"
                     borderWidth={1}
-                    borderColor="$color8"
-                    backgroundColor="$color3"
+                    borderColor="$color9"
+                    backgroundColor="$color2"
                     accessibilityRole="alert"
                     accessibilityLiveRegion="polite"
                   >
                     <Text fontSize="$2" fontWeight="600" color="$color">
-                      Perhatian: {errorMessage}
+                      Gagal mendaftar: {errorMessage}
+                    </Text>
+                  </View>
+                )}
+
+                {statusMessage && (
+                  <View
+                    padding="$3"
+                    borderRadius="$2"
+                    borderWidth={1}
+                    borderColor="$color9"
+                    backgroundColor="$color2"
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="polite"
+                  >
+                    <Text fontSize="$2" fontWeight="600" color="$color">
+                      Berhasil: {statusMessage}
                     </Text>
                   </View>
                 )}
@@ -124,38 +140,51 @@ export default function RegisterScreen() {
                   <Input
                     value={email}
                     onChangeText={setEmail}
-                    placeholder="nama@primakara.ac.id"
+                    placeholder="email@mahasiswa.ac.id"
                     autoCapitalize="none"
                     autoCorrect={false}
                     keyboardType="email-address"
                     textContentType="emailAddress"
                     autoComplete="email"
                     disabled={isBusy}
-                    minHeight={46}
-                    borderColor="$color8"
+                    minHeight={48}
+                    borderRadius="$2"
+                    borderColor="$color9"
                     backgroundColor="$color2"
                     color="$color"
                     placeholderTextColor="$color10"
+                    focusStyle={{ borderColor: "$color", borderWidth: 2 }}
                     accessibilityLabel="Alamat Email Registrasi"
                   />
                 </View>
 
                 <View gap="$1.5">
-                  <View flexDirection="row" justifyContent="space-between" alignItems="center">
+                  <View flexDirection="row" justifyContent="space-between" alignItems="center" gap="$2">
                     <Text fontSize="$2" fontWeight="600" color="$color">
-                      Kata Sandi Baru (min. 6 karakter)
+                      Kata Sandi Baru
                     </Text>
-                    <Pressable
+                    <Button
+                      minHeight={44}
+                      minWidth={44}
+                      paddingHorizontal="$2.5"
+                      borderRadius="$2"
+                      backgroundColor="transparent"
+                      borderWidth={1}
+                      borderColor="$color9"
+                      color="$color"
+                      fontSize="$2"
+                      fontWeight="600"
+                      cursor={isBusy ? "not-allowed" : "pointer"}
+                      hoverStyle={{ backgroundColor: "$color2" }}
+                      pressStyle={{ backgroundColor: "$color3" }}
+                      focusStyle={{ borderColor: "$color", borderWidth: 2 }}
+                      disabled={isBusy}
+                      opacity={isBusy ? 0.55 : 1}
                       onPress={() => setShowPassword((prev) => !prev)}
-                      accessibilityRole="button"
                       accessibilityLabel={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
-                      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                      style={{ minHeight: 32, justifyContent: "center" }}
                     >
-                      <Text fontSize="$2" fontWeight="600" color="$color11">
-                        {showPassword ? "Sembunyikan" : "Tampilkan"}
-                      </Text>
-                    </Pressable>
+                      {showPassword ? "Sembunyikan" : "Tampilkan"}
+                    </Button>
                   </View>
                   <Input
                     value={password}
@@ -166,11 +195,13 @@ export default function RegisterScreen() {
                     autoCorrect={false}
                     textContentType="newPassword"
                     disabled={isBusy}
-                    minHeight={46}
-                    borderColor="$color8"
+                    minHeight={48}
+                    borderRadius="$2"
+                    borderColor="$color9"
                     backgroundColor="$color2"
                     color="$color"
                     placeholderTextColor="$color10"
+                    focusStyle={{ borderColor: "$color", borderWidth: 2 }}
                     accessibilityLabel="Kata Sandi Baru"
                   />
                 </View>
@@ -182,82 +213,115 @@ export default function RegisterScreen() {
                   <Input
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
-                    placeholder="Ulangi kata sandi baru"
+                    placeholder="Ketik ulang kata sandi"
                     secureTextEntry={!showPassword}
                     autoCapitalize="none"
                     autoCorrect={false}
                     textContentType="newPassword"
                     disabled={isBusy}
-                    minHeight={46}
-                    borderColor="$color8"
+                    minHeight={48}
+                    borderRadius="$2"
+                    borderColor="$color9"
                     backgroundColor="$color2"
                     color="$color"
                     placeholderTextColor="$color10"
+                    focusStyle={{ borderColor: "$color", borderWidth: 2 }}
                     onSubmitEditing={handleRegister}
                     accessibilityLabel="Konfirmasi Kata Sandi"
                   />
                 </View>
 
-                <Button
-                  minHeight={46}
-                  fontWeight="600"
-                  color="$background"
-                  backgroundColor="$color"
-                  disabled={isBusy}
-                  opacity={isBusy ? 0.65 : 1}
-                  onPress={handleRegister}
-                  accessibilityLabel="Daftar Akun"
-                >
-                  {activeAction === "register" ? (
-                    <ActivityIndicator size="small" color={theme.background.val} />
-                  ) : (
-                    "Daftar Akun"
-                  )}
-                </Button>
+                <View gap="$3" marginTop="$1">
+                  <Button
+                    minHeight={48}
+                    borderRadius="$3"
+                    fontWeight="600"
+                    color="$background"
+                    backgroundColor="$color"
+                    borderWidth={1}
+                    borderColor="$color"
+                    cursor={isBusy ? "not-allowed" : "pointer"}
+                    hoverStyle={{ opacity: 0.9 }}
+                    pressStyle={{ opacity: 0.8 }}
+                    focusStyle={{ borderColor: "$color", borderWidth: 2 }}
+                    disabled={isBusy}
+                    opacity={isBusy ? 0.65 : 1}
+                    onPress={handleRegister}
+                    accessibilityLabel="Buat Akun"
+                  >
+                    {activeAction === "register" ? (
+                      <View flexDirection="row" alignItems="center" gap="$2">
+                        <ActivityIndicator size="small" color={theme.background.val} />
+                        <Text fontSize="$3" fontWeight="600" color="$background">
+                          Mendaftarkan akun...
+                        </Text>
+                      </View>
+                    ) : (
+                      "Buat Akun"
+                    )}
+                  </Button>
 
-                <View flexDirection="row" alignItems="center" gap="$3" marginVertical="$1">
-                  <View flex={1} height={1} backgroundColor="$color5" />
-                  <Text fontSize="$2" color="$color10">
-                    atau daftar dengan
-                  </Text>
-                  <View flex={1} height={1} backgroundColor="$color5" />
+                  <View flexDirection="row" alignItems="center" gap="$3">
+                    <View flex={1} height={1} backgroundColor="$color5" />
+                    <Text fontSize="$2" color="$color10">
+                      atau
+                    </Text>
+                    <View flex={1} height={1} backgroundColor="$color5" />
+                  </View>
+
+                  <Button
+                    minHeight={48}
+                    borderRadius="$3"
+                    fontWeight="600"
+                    color="$color"
+                    backgroundColor="$color2"
+                    borderWidth={1}
+                    borderColor="$color9"
+                    cursor={isBusy ? "not-allowed" : "pointer"}
+                    hoverStyle={{ backgroundColor: "$color3" }}
+                    pressStyle={{ backgroundColor: "$color4" }}
+                    focusStyle={{ borderColor: "$color", borderWidth: 2 }}
+                    disabled={isBusy}
+                    opacity={isBusy ? 0.65 : 1}
+                    onPress={handleGoogleRegister}
+                    icon={activeAction === "google" ? undefined : <GoogleMark size={18} color="$color" />}
+                    accessibilityLabel="Daftar dengan Google"
+                  >
+                    {activeAction === "google" ? (
+                      <View flexDirection="row" alignItems="center" gap="$2">
+                        <ActivityIndicator size="small" color={theme.color.val} />
+                        <Text fontSize="$3" fontWeight="600" color="$color">
+                          Menghubungkan akun Google...
+                        </Text>
+                      </View>
+                    ) : (
+                      "Daftar dengan Google"
+                    )}
+                  </Button>
                 </View>
-
-                <Button
-                  minHeight={46}
-                  fontWeight="600"
-                  color="$color"
-                  backgroundColor="$color2"
-                  borderWidth={1}
-                  borderColor="$color8"
-                  disabled={isBusy}
-                  opacity={isBusy ? 0.65 : 1}
-                  onPress={handleGoogleRegister}
-                  icon={activeAction === "google" ? undefined : <GoogleMark size={18} color="$color" />}
-                  accessibilityLabel="Daftar dengan Google"
-                >
-                  {activeAction === "google" ? (
-                    <ActivityIndicator size="small" color={theme.color.val} />
-                  ) : (
-                    "Daftar dengan Google"
-                  )}
-                </Button>
               </View>
 
-              <View
-                padding="$4"
-                borderWidth={1}
-                borderRadius="$3"
-                borderColor="$color5"
-                backgroundColor="$color1"
-                gap="$2.5"
-              >
+              <View borderTopWidth={1} borderColor="$color5" paddingTop="$4" gap="$2.5">
                 <Text fontSize="$2" color="$color11">
                   Sudah memiliki akun terdaftar?
                 </Text>
                 <Link href={"/login" as Href} asChild>
-                  <Button minHeight={46} fontWeight="600" color="$color" backgroundColor="$color4" disabled={isBusy}>
-                    Kembali ke Halaman Login
+                  <Button
+                    minHeight={48}
+                    borderRadius="$3"
+                    fontWeight="600"
+                    color="$color"
+                    backgroundColor="transparent"
+                    borderWidth={1}
+                    borderColor="$color9"
+                    cursor={isBusy ? "not-allowed" : "pointer"}
+                    hoverStyle={{ backgroundColor: "$color2" }}
+                    pressStyle={{ backgroundColor: "$color3" }}
+                    focusStyle={{ borderColor: "$color", borderWidth: 2 }}
+                    disabled={isBusy}
+                    opacity={isBusy ? 0.65 : 1}
+                  >
+                    Masuk ke Akun
                   </Button>
                 </Link>
               </View>

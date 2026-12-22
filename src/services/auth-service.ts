@@ -143,10 +143,7 @@ export function createAuthService(deps: AuthServiceDependencies = defaultDeps) {
     if (!auth) {
       const missing = deps.getMissingKeys();
       const detail = missing.length > 0 ? ` (${missing.join(", ")})` : "";
-      throw new AuthDomainError(
-        "auth/unconfigured",
-        `Konfigurasi Firebase belum lengkap di berkas .env.local${detail}.`
-      );
+      throw new AuthDomainError("auth/unconfigured", `Konfigurasi Firebase belum lengkap di berkas .env${detail}.`);
     }
     return auth;
   };

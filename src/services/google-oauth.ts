@@ -1,101 +1,110 @@
-import {
-  AuthRequest,
-  exchangeCodeAsync,
-  makeRedirectUri,
-  Prompt,
-  ResponseType,
-  type DiscoveryDocument,
-} from "expo-auth-session";
-import * as WebBrowser from "expo-web-browser";
 import type { User } from "firebase/auth";
-import { Platform } from "react-native";
+import { Platform, TurboModuleRegistry } from "react-native";
 
-import { readGoogleOAuthEnv } from "@/config/firebase-env";
+import { readGoogleWebClientId } from "@/config/firebase-env";
 import { AuthDomainError, authService } from "@/services/auth-service";
 
-WebBrowser.maybeCompleteAuthSession();
-
-const GOOGLE_DISCOVERY: DiscoveryDocument = {
-  authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
-  tokenEndpoint: "https://oauth2.googleapis.com/token",
-  revocationEndpoint: "https://oauth2.googleapis.com/revoke",
-};
-
-const GOOGLE_SCOPES = ["openid", "profile", "email"];
 const GOOGLE_HOST_SUFFIX = ".apps.googleusercontent.com";
-const APP_FALLBACK_REDIRECT_URI = "com.natatama.pmobreactnativelabs:/oauthredirect";
 
-export function resolveGoogleRedirectUri(clientId: string): string {
-  if (clientId.endsWith(GOOGLE_HOST_SUFFIX)) {
-    const clientPrefix = clientId.slice(0, -GOOGLE_HOST_SUFFIX.length);
-    return `com.googleusercontent.apps.${clientPrefix}:/oauthredirect`;
-  }
-  try {
-    return makeRedirectUri({
-      native: APP_FALLBACK_REDIRECT_URI,
-      scheme: "com.natatama.pmobreactnativelabs",
-      path: "oauthredirect",
-    });
-  } catch {
-    return APP_FALLBACK_REDIRECT_URI;
-  }
+export interface NativeGoogleSigninDriver {
+  configure(options: { webClientId: string }): void;
+  hasPlayServices(options: { showPlayServicesUpdateDialog: boolean }): Promise<boolean>;
+  signIn(): Promise<{ type: "success"; data: { idToken: string | null } } | { type: "cancelled"; data: null }>;
+  signOut(): Promise<null>;
 }
 
-export function resolvePlatformGoogleClientId(env = readGoogleOAuthEnv()): string | undefined {
-  if (Platform.OS === "ios") {
-    return env.iosClientId ?? env.webClientId;
-  }
-  if (Platform.OS === "android") {
-    return env.androidClientId ?? env.webClientId;
-  }
-  return env.webClientId;
+export interface GoogleSignInDependencies {
+  platformOs: string;
+  getWebClientId: () => string | undefined;
+  getNativeModule: () => NativeGoogleSigninDriver | null;
+  signInWebPopup: () => Promise<User>;
+  signInWithIdToken: (idToken: string) => Promise<User>;
 }
 
-export async function authenticateWithGoogle(): Promise<User | null> {
+export function deriveIosUrlScheme(webClientId: string | undefined): string {
+  if (webClientId && webClientId.endsWith(GOOGLE_HOST_SUFFIX)) {
+    const prefix = webClientId.slice(0, -GOOGLE_HOST_SUFFIX.length);
+    if (prefix.length > 0) {
+      return `com.googleusercontent.apps.${prefix}`;
+    }
+  }
+  return "com.googleusercontent.apps.placeholder";
+}
+
+// Non-enforcing check prevents TurboModule crash when running inside Expo Go.
+export function resolveNativeGoogleSignin(): NativeGoogleSigninDriver | null {
   if (Platform.OS === "web") {
-    return authService.signInWithGoogleWebPopup();
-  }
-
-  const clientId = resolvePlatformGoogleClientId();
-  if (!clientId) {
-    throw new AuthDomainError(
-      "auth/google-client-id-missing",
-      "Isi EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID / EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID (atau EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID) pada berkas .env.local untuk mengaktifkan Google Sign-In di perangkat mobile."
-    );
-  }
-
-  const redirectUri = resolveGoogleRedirectUri(clientId);
-  const request = new AuthRequest({
-    clientId,
-    scopes: GOOGLE_SCOPES,
-    redirectUri,
-    responseType: ResponseType.Code,
-    usePKCE: true,
-    prompt: Prompt.SelectAccount,
-  });
-
-  const authResult = await request.promptAsync(GOOGLE_DISCOVERY);
-  if (authResult.type === "cancel" || authResult.type === "dismiss") {
     return null;
   }
-
-  if (authResult.type !== "success" || !authResult.params.code) {
-    throw new AuthDomainError("auth/google-oauth-failed", "Gagal memperoleh kode otorisasi dari Google.");
+  const hasNativeBinary = TurboModuleRegistry.get("RNGoogleSignin") !== null;
+  if (!hasNativeBinary) {
+    return null;
   }
-
-  const tokenResult = await exchangeCodeAsync(
-    {
-      clientId,
-      code: authResult.params.code,
-      redirectUri,
-      extraParams: request.codeVerifier ? { code_verifier: request.codeVerifier } : undefined,
-    },
-    GOOGLE_DISCOVERY
-  );
-
-  if (!tokenResult.idToken) {
-    throw new AuthDomainError("auth/missing-id-token", "Google tidak mengembalikan ID Token yang valid.");
-  }
-
-  return authService.signInWithGoogleIdToken(tokenResult.idToken);
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const pkg = require("@react-native-google-signin/google-signin") as {
+    GoogleSignin: NativeGoogleSigninDriver;
+  };
+  return pkg.GoogleSignin;
 }
+
+export async function signOutGoogleSession(
+  getNativeModule: () => NativeGoogleSigninDriver | null = resolveNativeGoogleSignin
+): Promise<void> {
+  const nativeGoogle = getNativeModule();
+  if (!nativeGoogle) {
+    return;
+  }
+  await nativeGoogle.signOut().catch(() => {
+    // Ignore when no Google session is cached on device.
+  });
+}
+
+export function createGoogleSignInHandler(deps: GoogleSignInDependencies) {
+  return async function authenticate(): Promise<User | null> {
+    if (deps.platformOs === "web") {
+      return deps.signInWebPopup();
+    }
+
+    const webClientId = deps.getWebClientId();
+    if (!webClientId) {
+      throw new AuthDomainError(
+        "auth/google-client-id-missing",
+        "Isi EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID dari Firebase Console (Google Sign-In -> Web SDK configuration) pada berkas .env."
+      );
+    }
+
+    const nativeGoogle = deps.getNativeModule();
+    if (!nativeGoogle) {
+      throw new AuthDomainError(
+        "auth/google-native-unavailable",
+        "Google Sign-In pada Android/iOS memerlukan Development Build (npx expo run:android) atau dapat diuji langsung melalui Expo Web (npx expo start --web)."
+      );
+    }
+
+    nativeGoogle.configure({ webClientId });
+    await nativeGoogle.hasPlayServices({ showPlayServicesUpdateDialog: true });
+
+    const response = await nativeGoogle.signIn();
+    if (response.type === "cancelled") {
+      return null;
+    }
+
+    const idToken = response.data.idToken;
+    if (!idToken) {
+      throw new AuthDomainError(
+        "auth/missing-id-token",
+        "Google tidak mengembalikan ID Token. Pastikan Web Client ID dari Firebase Auth dan SHA-1 Android telah terdaftar."
+      );
+    }
+
+    return deps.signInWithIdToken(idToken);
+  };
+}
+
+export const authenticateWithGoogle = createGoogleSignInHandler({
+  platformOs: Platform.OS,
+  getWebClientId: () => readGoogleWebClientId(),
+  getNativeModule: resolveNativeGoogleSignin,
+  signInWebPopup: () => authService.signInWithGoogleWebPopup(),
+  signInWithIdToken: (idToken) => authService.signInWithGoogleIdToken(idToken),
+});
