@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "strict": true,
+    "types": ["jest", "node", "react"],
     "paths": {
       "@/*": ["./src/*"],
       "@/components/*": ["./src/components/*"],

@@ -4,6 +4,10 @@ const { withTamagui } = require("@tamagui/metro-plugin");
 
 const config = getDefaultConfig(__dirname);
 
+if (!config.resolver.sourceExts.includes("cjs")) {
+  config.resolver.sourceExts.push("cjs");
+}
+
 // Configure path alias resolution for Metro and Tamagui
 config.resolver.extraNodeModules = {
   ...config.resolver.extraNodeModules,
